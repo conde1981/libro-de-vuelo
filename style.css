@@ -7,3 +7,15 @@
 }
 
 .voice-start{width:100%;margin-bottom:8px;min-height:52px}
+
+#flight-form .fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+#flight-form .fields > label{min-width:0;display:grid;grid-template-rows:auto 1fr;align-content:end}
+#flight-form .fields input,#flight-form .fields textarea{display:block;min-width:0;max-width:100%;align-self:end;font-weight:500}
+#flight-form input[type=date]{appearance:none;-webkit-appearance:none;text-align:left}
+#flight-form input[type=date]::-webkit-date-and-time-value{text-align:left}
+#flight-form .fields .review-check{display:flex;align-items:center;gap:9px}
+#flight-form .fields .review-check input{width:20px;height:20px;min-height:20px;flex:none;margin:0;align-self:center}
+#flight-form .actions{position:sticky;bottom:-17px;background:white;padding:10px 0;border-top:1px solid var(--line)}
+@media(max-width:480px){
+  #flight-form .field-date,#flight-form .field-min,#flight-form .field-aircraft{grid-column:1/-1}
+}

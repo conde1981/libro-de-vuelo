@@ -4,7 +4,7 @@ const storageKey = 'libro-vuelo-v9';
 const emptyBook = () => ({profile:{name:'',tip:'',ocr:''}, flights:[]});
 const fields = [
   ['date','Fecha','date',10], ['min','Duración en minutos','number',0],
-  ['place','Lugar de operación','text',150], ['aircraft','Marca y modelo','text',100],
+  ['place','Lugar de operación','textarea',150], ['aircraft','Marca y modelo','text',100],
   ['category','Categoría UAS','text',60], ['registration','Matrícula','text',60],
   ['day','Aterrizajes de día','number',0], ['night','Aterrizajes de noche','number',0],
   ['activity','Actividad y condiciones','textarea',600], ['notes','Observaciones','textarea',600]
@@ -143,8 +143,8 @@ function edit(flight = {}, index = null) {
     const input = type === 'textarea'
       ? `<textarea name="${key}" maxlength="${max}" rows="2">${esc(draft[key])}</textarea>`
       : `<input name="${key}" type="${type}" ${max ? 'maxlength="'+max+'"' : 'min="'+(key==='min'?1:0)+'" max="'+(key==='min'?1440:999)+'" step="1"'} ${['date','min'].includes(key)?'required':''} value="${esc(draft[key])}">`;
-    return `<label class="${type==='textarea'?'wide':''}">${label}${input}</label>`;
-  }).join('')+(draft.review ? '<label class="wide"><input type="checkbox" name="checked"> He comprobado los datos pendientes</label>' : '');
+    return `<label class="${type==='textarea' ? 'wide' : ''} field-${key}">${label}${input}</label>`;
+  }).join('')+(draft.review ? '<label class="wide review-check"><input type="checkbox" name="checked"> He comprobado los datos pendientes</label>' : '');
   const form = $('flight-form').elements;
   function updateCategory() {
     const classification = uasClassification(form.aircraft.value.trim());
@@ -192,7 +192,7 @@ $('records').onclick = event => {
   if (button) edit(book.flights.find(flight=>flight.id===button.dataset.id));
 };
 let activeSpeech;
-const keyboardFallback = 'Puedes escribir la frase o usar el micrófono del teclado del iPhone.';
+const keyboardFallback = 'Dicta el vuelo completo en «Texto del vuelo» con el micrófono del teclado, o escríbelo. Después pulsa «Rellenar ficha».';
 function voiceState(message, listening = false, retry = false) {
   $('voice-status').textContent = message;
   $('voice-stop').hidden = !listening;
@@ -212,6 +212,7 @@ function startSpeech() {
     recognition.lang = 'es-ES';
     recognition.interimResults = true;
     let failed = false;
+    let receivedSpeech = false;
     activeSpeech = recognition;
     voiceState('Activando el micrófono…',true);
     recognition.onstart = () => {
@@ -220,7 +221,10 @@ function startSpeech() {
     recognition.onresult = event => {
       if (activeSpeech !== recognition) return;
       const segments = Array.from(event.results, result => result[0].transcript);
-      if (segments.length) $('spoken').value = segments.join(' ').trim();
+      if (segments.length) {
+        $('spoken').value = segments.join(' ').trim();
+        receivedSpeech = !!$('spoken').value;
+      }
     };
     recognition.onerror = event => {
       if (activeSpeech !== recognition) return;
@@ -235,8 +239,8 @@ function startSpeech() {
       activeSpeech = undefined;
       if (failed) {
         $('voice-retry').hidden = false;
-      } else if ($('spoken').value.trim()) {
-        voiceState('Comprueba la transcripción y pulsa «Revisar borrador».',false,true);
+      } else if (receivedSpeech) {
+        fillVoiceDraft($('spoken').value.trim());
       } else {
         voiceState('No se ha detectado voz. '+keyboardFallback,false,true);
       }
@@ -254,51 +258,87 @@ $('dictate').onclick = () => {
 };
 $('voice-retry').onclick = startSpeech;
 $('voice-stop').onclick = () => {
-  if (activeSpeech) activeSpeech.stop();
+  if (!activeSpeech) return;
+  try { activeSpeech.stop(); }
+  catch {
+    activeSpeech = undefined;
+    voiceState('No se pudo terminar el dictado. '+keyboardFallback,false,true);
+  }
 };
 $('voice').addEventListener('close', () => {
   const recognition = activeSpeech;
   activeSpeech = undefined;
   if (recognition) recognition.abort();
 });
+const voiceNumbers = {
+  cero:0,un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,
+  diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,
+  dieciocho:18,diecinueve:19,veinte:20,veintiun:21,veintiuno:21,veintiuna:21,
+  veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,
+  veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60
+};
 function parseVoice(text) {
-  const draft = {date:'',day:0,night:0,review:'Comprueba los datos obtenidos del dictado.'};
-  const normal = text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  const numericDate = normal.match(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})\b/);
+  const draft = {};
+  const folded = text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const number = new RegExp('\\b('+Object.keys(voiceNumbers).join('|')+')(?: y (un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve))?\\b','g');
+  const spoken = folded.replace(number, (whole, base, units) =>
+    units && voiceNumbers[base] < 30 ? whole : String(voiceNumbers[base]+(voiceNumbers[units] || 0)));
+  const numeric = spoken.match(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})\b/);
   const months = 'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split(' ');
-  const namedDate = normal.match(new RegExp('\\b(\\d{1,2}) de ('+months.join('|')+')(?: de (\\d{4}))?'));
+  const named = spoken.match(new RegExp('\\b(\\d{1,2}) de ('+months.join('|')+')(?: de(?:l)? (\\d{4}))?'));
   const now = new Date();
-  if (numericDate) {
-    const [,day,month,year] = numericDate;
-    draft.date = `${year.length===2?'20'+year:year}-${month.padStart(2,'0')}-${day.padStart(2,'0')}`;
-  } else if (namedDate) {
-    const [,day,month,year] = namedDate;
-    draft.date = `${year || now.getFullYear()}-${String(months.indexOf(month)+1).padStart(2,'0')}-${day.padStart(2,'0')}`;
-  } else if (/\b(hoy|ayer|anteayer)\b/.test(normal)) {
-    now.setDate(now.getDate() - (/\banteayer\b/.test(normal) ? 2 : /\bayer\b/.test(normal) ? 1 : 0));
+  if (numeric || named) {
+    const [,day,month,year] = numeric || named;
+    const yyyy = year?.length === 2 ? '20'+year : year || now.getFullYear();
+    const mm = numeric ? month : String(months.indexOf(month)+1);
+    const date = `${yyyy}-${mm.padStart(2,'0')}-${day.padStart(2,'0')}`;
+    if (validDate(date)) draft.date = date;
+  } else if (/\b(hoy|ayer|anteayer)\b/.test(spoken)) {
+    now.setDate(now.getDate() - (/\banteayer\b/.test(spoken) ? 2 : /\bayer\b/.test(spoken) ? 1 : 0));
     draft.date = localDate(now);
   }
-  const numbers = {un:1,una:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,quince:15,veinte:20,treinta:30,cuarenta:40,cincuenta:50};
-  const spoken = normal.replace(new RegExp('\\b('+Object.keys(numbers).join('|')+')\\b','g'),word=>numbers[word]);
   const hours = +(spoken.match(/(\d+)\s*horas?\b/)?.[1] || 0);
   const minutes = +(spoken.match(/(\d+)\s*min(?:uto)?s?\b/)?.[1] || 0);
-  draft.min = hours*60+minutes || '';
-  draft.place = text.match(/\ben\s+(.+?)(?=,|\s+con\s+|\s+durante\s+|$)/i)?.[1] || '';
-  draft.aircraft = text.match(/\bcon\s+(?:el\s+|un\s+)?(.+?)(?=,|\s+durante\s+|\s+\d+\s+min|$)/i)?.[1] || '';
-  for (const match of spoken.matchAll(/(\d+)\s+aterrizajes?\s+(?:de\s+)?(dia|noche|diurnos?|nocturnos?)/g)) {
-    draft[/^(dia|diurno)/.test(match[2])?'day':'night'] += Number(match[1]);
+  const duration = hours*60+minutes+(/\bmedia hora\b|horas? y media\b/.test(spoken) ? 30 : 0);
+  if (duration > 0 && duration <= 1440) draft.min = duration;
+  const capture = regex => text.match(regex)?.[1]?.trim().replace(/[.。;]+$/,'');
+  draft.place = capture(/\b(?:en|lugar\s*[:：]?)\s+(.+?)(?=\s+con\b|\s+durante\b|\s+(?:marca|modelo|matr[ií]cula|duraci[oó]n|actividad|observaciones)\b|[,;]|$)/i);
+  if (/^saint[- ]louis(?:\s+senegal)?$/i.test(draft.place || '') && /\bsenegal\b/.test(folded)) draft.place = 'Saint-Louis (Senegal)';
+  const matrice = spoken.match(/\bmatrice\s*4\s*(t\s*d|t)\b/);
+  const mavic = spoken.match(/\bmavic\s*3\s*t\b/);
+  if (matrice) draft.aircraft = 'DJI Matrice 4'+matrice[1].replace(/\s/g,'').toUpperCase();
+  else if (mavic) draft.aircraft = 'DJI Mavic 3T';
+  else if (/\bvector\b/.test(spoken)) draft.aircraft = 'Vector';
+  else draft.aircraft = capture(/\b(?:con\s+(?:el\s+|un\s+)?|modelo\s*[:：]?\s+)(.+?)(?=,|;|\s+durante\b|\s+(?:matr[ií]cula|duraci[oó]n|actividad|observaciones)\b|\s+\d+\s+(?:min|hora)|$)/i);
+  const registration = spoken.match(/\bmatricula\s*:?\s*([a-z](?:[ -]*[a-z]){0,2}[ -]*\d(?:[ -]*\d){1,5}[ -]*[a-z](?:[ -]*[a-z]){0,2})\b/);
+  if (registration) draft.registration = registration[1].replace(/[ -]/g,'').toUpperCase();
+  for (const match of spoken.matchAll(/(\d+)\s+(?:aterrizajes?\s+)?(?:de\s+)?(dia|noche|diurn[oa]s?|nocturn[oa]s?)\b/g)) {
+    if (!/aterriz/.test(match[0]) && !/nocturn|diurn/.test(match[2])) continue;
+    const field = /^(dia|diurn)/.test(match[2]) ? 'day' : 'night';
+    draft[field] = (draft[field] || 0)+Number(match[1]);
   }
-  return draft;
+  draft.activity = capture(/\bactividad\s*[:：]?\s+(.+?)(?=\s*[,;.]*\s*(?:observaciones|sin observaciones)\b|$)/i);
+  if (/\bsin observaciones\b/.test(folded)) draft.notes = '';
+  else draft.notes = capture(/\bobservaciones\s*[:：]?\s+(.+)$/i);
+  return Object.fromEntries(Object.entries(draft).filter(([,value])=>value !== undefined));
+}
+function fillVoiceDraft(text) {
+  const current = Object.fromEntries(new FormData($('flight-form')));
+  const parsed = parseVoice(text);
+  const missing = [['date','fecha'],['place','lugar'],['aircraft','modelo'],['min','duración']]
+    .filter(([field])=>parsed[field] === undefined).map(([,label])=>label);
+  if (parsed.day === undefined && parsed.night === undefined) missing.push('aterrizajes');
+  const review = missing.length
+    ? 'Revisa el dictado. Pendiente de comprobar: '+missing.join(', ')+'.'
+    : 'Revisa los datos del dictado antes de guardar.';
+  $('voice').close();
+  $('editor').close();
+  edit({...draft,...current,...parsed,review});
 }
 $('preview-voice').onclick = () => {
   const text = $('spoken').value.trim();
-  if (!text) return $('spoken').focus();
-  const current = Object.fromEntries(new FormData($('flight-form')));
-  const parsed = parseVoice(text);
-  const updates = Object.fromEntries(Object.entries(parsed).filter(([,value])=>value !== '' && value !== 0));
-  $('voice').close();
-  $('editor').close();
-  edit({...draft,...current,...updates});
+  if (text) fillVoiceDraft(text);
+  else $('spoken').focus();
 };
 async function download(name, contents, type, share = false) {
   const file = new File([contents],name,{type});
