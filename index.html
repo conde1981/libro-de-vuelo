@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111f35">
+<title>Libro de vuelo UAS</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+<script defer src="pdf.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header class="mast"><div class="shell brand"><img src="icon.png" alt="" width="44" height="44"><div><h1>Libro de vuelo</h1><p id="identity">Registro personal UAS</p></div><button id="settings" class="outline">Ajustes</button></div></header>
+<main class="shell">
+<section class="overview" aria-labelledby="overview-title">
+<div class="overview-header"><h2 id="overview-title">Resumen</h2><label class="period">Periodo<select id="period"></select></label></div>
+<div class="stats"><div><span>Tiempo de vuelo</span><strong id="time"></strong></div><div><span>Vuelos</span><strong id="count"></strong></div><div><span>Aterrizajes</span><strong id="landings"></strong><small id="light"></small></div></div>
+<div id="fleet" class="fleet"></div>
+</section>
+<section class="entry" aria-label="Registrar vuelo">
+<button id="new" class="primary">＋ Nuevo vuelo</button><button id="camera">Cámara</button><button id="upload">Subir foto</button>
+<input id="capture" type="file" accept="image/*" capture="environment" hidden><input id="photo" type="file" accept="image/*" hidden>
+</section>
+<p id="status" role="status"></p>
+<section aria-labelledby="log-title"><div class="split loghead"><h2 id="log-title">Historial</h2><button id="export">Exportar PDF</button></div><div id="records"></div></section>
+</main>
+<dialog id="editor"><form id="flight-form"><div class="split"><h2 id="edit-title">Nuevo vuelo</h2><button type="button" data-close="editor" aria-label="Cerrar">×</button></div><details id="photo-reference" hidden><summary>Ver foto de referencia</summary><img id="editor-photo" class="preview" alt="Foto del registro"></details><button type="button" class="primary voice-start" id="dictate">🎙 Empezar a hablar</button><p id="review-note" class="note"></p><div class="fields" id="fields"></div><div class="actions"><button type="button" id="remove" class="danger">Eliminar</button><button class="primary" type="submit">Guardar vuelo</button></div></form></dialog>
+<dialog id="voice">
+<div class="split"><h2>Dictar vuelo completo</h2><button data-close="voice" aria-label="Cerrar">×</button></div>
+<p id="voice-status" class="note" role="status"></p>
+<label>Texto del vuelo<textarea id="spoken" rows="4" placeholder="Hoy en Saint-Louis con DJI Matrice 4T, 23 minutos, 1 aterrizaje de noche"></textarea></label>
+<div class="actions"><button id="voice-stop" hidden>Terminar de hablar</button><button id="voice-retry" hidden>Volver a escuchar</button><button id="preview-voice" class="primary">Revisar borrador</button></div>
+</dialog>
+<dialog id="picture"><div class="split"><h2>Revisar foto</h2><button data-close="picture" aria-label="Cerrar">×</button></div><img id="preview" class="preview" alt="Foto del registro"><p id="photo-status" role="status"></p><div id="queue"></div><div class="actions"><button id="photo-manual">Añadir fila a mano</button><button class="primary" id="scan">Leer foto</button></div></dialog>
+<dialog id="preferences"><form id="profile-form"><div class="split"><h2>Ajustes</h2><button type="button" data-close="preferences" aria-label="Cerrar">×</button></div><label>Nombre del piloto<input name="name" maxlength="100"></label><label>TIP<input name="tip" maxlength="40"></label><label>URL privada para lectura de fotos<input name="ocr" type="url" placeholder="https://…" maxlength="300"></label><p class="muted">Si configuras este servicio, se te pedirá permiso antes de enviar cada foto.</p><div class="actions"><button type="button" id="backup">Guardar copia</button><button type="button" id="restore">Importar copia</button><input type="file" id="backup-file" accept=".json,application/json" hidden><button class="primary">Guardar ajustes</button></div><p id="settings-status" role="status"></p></form></dialog>
+</body></html>
