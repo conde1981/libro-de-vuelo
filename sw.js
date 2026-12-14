@@ -1,4 +1,4 @@
-const version = 'libro-vuelo-v9-4';
+const version = 'libro-vuelo-v9-5';
 const assets = ['./index.html', './style.css', './app.js', './pdf.js', './manifest.json', './icon.png', './apple-touch-icon.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(version).then(cache => cache.addAll(assets.map(path => new Request(path, {cache:'reload'})))));

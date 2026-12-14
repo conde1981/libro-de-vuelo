@@ -362,9 +362,8 @@ let photoQueue = [];
 function renderQueue() {
   $('queue').innerHTML = photoQueue.map((flight,index)=>`<button data-row="${index}">${esc(flight.date || 'Sin fecha')} · ${esc(flight.place || 'Sin lugar')} · ${esc(flight.min || '?')} min</button>`).join('');
 }
-$('camera').onclick = () => $('capture').click();
 $('upload').onclick = () => $('photo').click();
-$('capture').onchange = $('photo').onchange = event => {
+$('photo').onchange = event => {
   [photoFile] = event.target.files;
   event.target.value = '';
   if (!photoFile) return;
